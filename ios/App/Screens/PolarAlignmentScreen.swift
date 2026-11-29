@@ -44,16 +44,6 @@ struct PolarAlignmentControls: View {
 struct PolarAlignmentReadout: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    /// Notices already here when the screen opens are history, as for the panels shown on other screens.
-    @State private var known: Set<String>?
-
-    private var problems: [NoticeEvent] {
-        let baseline = known ?? Set(model.snapshot.live.notices.map(\.id))
-        return Array(model.snapshot.live.notices
-            .filter { !baseline.contains($0.id) && ($0.severity == "warning" || $0.severity == "error") }
-            .prefix(3))
-    }
-
     private func number(_ key: String) -> Double? { model.value(key)?.value.doubleValue }
     private func text(_ key: String) -> String? {
         let shown = model.value(key)?.value.stringValue
@@ -70,16 +60,23 @@ struct PolarAlignmentReadout: View {
 
     var body: some View {
         Card("Alignment Results") {
+            // The steps and arrows go first, so nothing above them grows as samples come in.
+            steps
+            if !guides.isEmpty {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(Array(guides.enumerated()), id: \.offset) { index, guide in
+                        arrow(guide, id: index == 0 ? "polar.azimuth" : "polar.altitude")
+                    }
+                }
+            }
+            if flag("polar.state.running"), flag("polar.state.error.aligned"), !flag("polar.state.stale") {
+                Text("✓ Polar alignment complete. Tighten the mount, check both stay ticked, then press Stop.")
+                    .font(.headline).foregroundStyle(theme.good).accessibilityIdentifier("polar.complete")
+            }
             if let phase = text("polar.state.phase") {
                 status(phase)
             } else {
-                Note("Polar alignment hasn't been run.")
-            }
-            ForEach(problems) { notice in
-                Text([notice.title, notice.message].filter { !$0.isEmpty }.joined(separator: ": "))
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(notice.severity == "error" ? theme.danger : theme.warning)
-                    .accessibilityIdentifier("polar.notice")
+                Note("Before you start: level the tripod, set the altitude scale to your latitude, point the polar axis roughly at the celestial pole, and turn tracking on.")
             }
             // Poor-pointing warnings for this run, from the Master.
             ForEach(warnings, id: \.self) { warning in
@@ -91,18 +88,56 @@ struct PolarAlignmentReadout: View {
             if let total = number("polar.state.error.total_arcsec") {
                 row("Total", Self.angle(total) + rating, id: "polar.total", colour: bandColour)
                 readingLine
-                if let altitude = number("polar.state.error.altitude_arcsec") {
-                    row("N–S (altitude)", Self.signed(altitude, positive: "high", negative: "low"), id: "polar.altitude")
+                if guides.isEmpty {
+                    if let altitude = number("polar.state.error.altitude_arcsec") {
+                        row("N–S (altitude)", Self.signed(altitude, positive: "high", negative: "low"), id: "polar.altitude")
+                    }
+                    if let azimuth = number("polar.state.error.azimuth_arcsec") {
+                        row("E–W (azimuth)", Self.signed(azimuth, positive: "east", negative: "west"), id: "polar.azimuth")
+                    }
+                    if let advice = text("polar.state.error.altitude_advice") { Text(advice).font(.body) }
+                    if let advice = text("polar.state.error.azimuth_advice") { Text(advice).font(.body) }
                 }
-                if let azimuth = number("polar.state.error.azimuth_arcsec") {
-                    row("E–W (azimuth)", Self.signed(azimuth, positive: "east", negative: "west"), id: "polar.azimuth")
-                }
-                if let advice = text("polar.state.error.altitude_advice") { Text(advice).font(.body) }
-                if let advice = text("polar.state.error.azimuth_advice") { Text(advice).font(.body) }
             }
             if text("polar.state.phase") != nil { activity }
         }
-        .onAppear { if known == nil { known = Set(model.snapshot.live.notices.map(\.id)) } }
+    }
+
+    private func flag(_ key: String) -> Bool { model.value(key)?.value.boolValue == true }
+
+    private var guides: [JSONValue] { model.value("polar.state.error.guides")?.value.arrayValue ?? [] }
+
+    /// Which of the three steps the run is on: set up, measure, adjust.
+    private var steps: some View {
+        let phase = text("polar.state.phase")
+        let current = phase == nil ? 0 : (phase == "measuring" ? 1 : 2)
+        return HStack(spacing: 16) {
+            ForEach(Array(["1. Set up", "2. Measure", "3. Adjust"].enumerated()), id: \.offset) { index, name in
+                Text(name).font(.subheadline.weight(index == current ? .bold : .regular))
+                    .foregroundStyle(index == current ? theme.accent : theme.textSecondary)
+            }
+        }
+        .accessibilityIdentifier("polar.steps")
+    }
+
+    /// One adjuster: a big arrow for which way, how far in degrees, and a tick once the Master says it is there.
+    private func arrow(_ guide: JSONValue, id: String) -> some View {
+        let done = guide["done"]?.boolValue == true
+        let direction = guide["direction"]?.stringValue
+        let symbol = ["left": "←", "right": "→", "up": "↑", "down": "↓"][direction ?? ""] ?? "✓"
+        let words = done ? "\(guide["name"]?.stringValue ?? ""): aligned" : "Move \(direction ?? "")"
+        let colour = done ? theme.good : theme.warning
+        return VStack(spacing: 2) {
+            Text(symbol).font(.system(size: 64, weight: .bold)).foregroundStyle(colour)
+            Text(words).foregroundStyle(theme.textSecondary)
+            Text(String(format: "%.1f°", (guide["arcsec"]?.doubleValue ?? 0) / 3600))
+                .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(colour)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(8)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(colour, lineWidth: 2))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
     }
 
     private var warnings: [String] { model.value("polar.state.warnings")?.value.arrayValue?.compactMap(\.stringValue) ?? [] }

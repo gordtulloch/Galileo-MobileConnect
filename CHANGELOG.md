@@ -10,6 +10,12 @@ All notable changes to this repository are recorded here, in [Keep a Changelog](
 
 ### Added
 
+- **Android version bumped to 0.9.11 (versionCode 5)**, with release notes, for the guided polar alignment. iOS is not bumped.
+
+- **Polar alignment is a guided three-step flow with arrows (iOS, Android, Quest) (`MAPP-SOL-030`).** The results show Set up, Measure, Adjust, then a large left/right and up/down arrow with the distance in degrees to one decimal place; each turns into a tick once it reads 0.1° or less, followed by **Polar alignment complete**. Needs the matching Galileo Master; with an older one the previous figures are shown. **Checked:** edits only; **not built or run** on either platform.
+
+- **Polar alignment: warnings and errors are no longer listed inside the results (iOS, Android, Quest) (`MAPP-OVR-090`).** The list added above the figures pushed them down as more samples were taken. This replaces that part of the entry below; a reading that could not be updated is still marked **OUT OF DATE** on the reading line, and pop-up notices stay off this screen.
+
 - **Android and iOS version bumped to 0.9.10 (Android versionCode 4, iOS build 4)** to line up with Galileo 0.9.10alpha; Android release notes added. No functional change in the apps.
 - **iOS build number raised to 4 (0.9.9) and uploaded to TestFlight.** `ios/project.yml` `CURRENT_PROJECT_VERSION` 3 → 4 (App Store Connect needs a higher number per upload), so testers get the recent Imaging filter, Focus preview, polar-alignment and notice changes. The archive needed Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`). **Checked:** `GalileoCore` tests (92) pass, the Release archive builds and signs, and the upload completed; **not run:** the build on a device or after TestFlight processing.
 

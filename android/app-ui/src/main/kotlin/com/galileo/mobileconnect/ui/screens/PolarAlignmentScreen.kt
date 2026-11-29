@@ -1,5 +1,6 @@
 package com.galileo.mobileconnect.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galileo.mobileconnect.core.state.double
-import com.galileo.mobileconnect.core.state.get
 import com.galileo.mobileconnect.core.state.string
 import com.galileo.mobileconnect.ui.ActionKind
 import com.galileo.mobileconnect.ui.Card
@@ -50,6 +51,8 @@ import com.galileo.mobileconnect.ui.theme.LocalCompact
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import java.util.Locale
 import com.galileo.mobileconnect.ui.ScreenScroll
 import com.galileo.mobileconnect.ui.Txt
 import com.galileo.mobileconnect.ui.ThemedProgress
@@ -102,12 +105,21 @@ private fun PolarAlignmentReadout() {
             Txt(value, size = 22.sp, weight = FontWeight.Bold, color = colour)
         }
     }
-    // Notices already here when the screen opens are history, as for the panels shown on other screens.
-    val known = remember { app.snapshot.live.notices.map { it.id }.toSet() }
-    val problems = app.snapshot.live.notices.filter { it.id !in known && (it.severity == "warning" || it.severity == "error") }.take(3)
     Card("Alignment Results") {
         val phase = text("polar.state.phase")
         val log = (app.value("polar.state.log")?.value as? JsonArray)?.mapNotNull { it.string } ?: emptyList()
+        PolarSteps(phase)
+        val guides = (app.value("polar.state.error.guides")?.value as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+        val stale = app.value("polar.state.stale")?.value.bool == true
+        if (guides.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                guides.forEachIndexed { index, guide -> Box(Modifier.weight(1f)) { PolarArrow(guide, if (index == 0) "polar.azimuth" else "polar.altitude") } }
+            }
+        }
+        if (!stale && app.value("polar.state.running")?.value.bool == true && app.value("polar.state.error.aligned")?.value.bool == true) {
+            Txt("✓ Polar alignment complete. Tighten the mount, check both stay ticked, then press Stop.", Modifier.testTag("polar.complete"),
+                size = 18.sp, weight = FontWeight.Bold, color = theme.good)
+        }
         if (phase != null) {
             // Which phase it is in, how far through, what it is doing now and what the last solve found.
             val running = app.value("polar.state.running")?.value.bool == true
@@ -127,13 +139,7 @@ private fun PolarAlignmentReadout() {
                 Txt("Last solve. $it", Modifier.testTag("polar.solve"))
             }
         } else {
-            Note("Polar alignment hasn't been run.")
-        }
-        problems.forEach { notice ->
-            Txt(
-                listOf(notice.title, notice.message).filter { it.isNotEmpty() }.joinToString(": "), Modifier.testTag("polar.notice"),
-                color = if (notice.severity == "error") theme.danger else theme.warning, weight = FontWeight.SemiBold,
-            )
+            Note("Before you start: level the tripod, set the altitude scale to your latitude, point the polar axis roughly at the celestial pole, and turn tracking on.")
         }
         // Poor-pointing warnings for this run, from the Master.
         (app.value("polar.state.warnings")?.value as? JsonArray)?.mapNotNull { it.string }?.forEach {
@@ -148,16 +154,18 @@ private fun PolarAlignmentReadout() {
         }
         number("polar.state.error.total_arcsec")?.let { figure("Total", polarAngle(it) + rating, "polar.total", band) }
         PolarReading()
-        // The Master's sign: altitude positive when the axis is too high, azimuth positive when it is east of the pole.
-        number("polar.state.error.altitude_arcsec")?.let {
-            figure("N–S (altitude)", "${polarAngle(it)} ${if (it >= 0) "high" else "low"}", "polar.altitude")
-        }
-        number("polar.state.error.azimuth_arcsec")?.let {
-            figure("E–W (azimuth)", "${polarAngle(it)} ${if (it >= 0) "east" else "west"}", "polar.azimuth")
-        }
-        if (number("polar.state.error.total_arcsec") != null) {
-            text("polar.state.error.altitude_advice")?.let { Txt(it) }
-            text("polar.state.error.azimuth_advice")?.let { Txt(it) }
+        if (guides.isEmpty()) {
+            // The Master's sign: altitude positive when the axis is too high, azimuth positive when it is east of the pole.
+            number("polar.state.error.altitude_arcsec")?.let {
+                figure("N–S (altitude)", "${polarAngle(it)} ${if (it >= 0) "high" else "low"}", "polar.altitude")
+            }
+            number("polar.state.error.azimuth_arcsec")?.let {
+                figure("E–W (azimuth)", "${polarAngle(it)} ${if (it >= 0) "east" else "west"}", "polar.azimuth")
+            }
+            if (number("polar.state.error.total_arcsec") != null) {
+                text("polar.state.error.altitude_advice")?.let { Txt(it) }
+                text("polar.state.error.azimuth_advice")?.let { Txt(it) }
+            }
         }
         // The Master's own log, newest last, kept after the run ends so a failure can still be read.
         val earlier = (if (log.lastOrNull() == text("polar.state.message")) log.dropLast(1) else log).takeLast(8)
@@ -200,6 +208,50 @@ private fun PolarReading() {
     }
 }
 
+
+/** Which of the three steps the run is on: set up, measure, adjust. */
+@Composable
+private fun PolarSteps(phase: String?) {
+    val theme = LocalTheme.current
+    val current = when (phase) {
+        null -> 0
+        "measuring" -> 1
+        else -> 2
+    }
+    Row(Modifier.testTag("polar.steps"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        listOf("1. Set up", "2. Measure", "3. Adjust").forEachIndexed { index, name ->
+            Txt(name, color = if (index == current) theme.accent else theme.textSecondary,
+                weight = if (index == current) FontWeight.Bold else FontWeight.Normal)
+        }
+    }
+}
+
+/** One adjuster: a big arrow for which way, how far in degrees, and a tick once the Master says it is there. */
+@Composable
+private fun PolarArrow(guide: JsonObject, tag: String) {
+    val theme = LocalTheme.current
+    val done = guide["done"].bool == true
+    val direction = guide["direction"].string
+    val arrow = when (direction) {
+        "left" -> "←"
+        "right" -> "→"
+        "up" -> "↑"
+        "down" -> "↓"
+        else -> "✓"
+    }
+    val words = if (done) "${guide["name"].string ?: ""}: aligned" else "Move ${direction ?: ""}"
+    val amount = String.format(Locale.US, "%.1f°", (guide["arcsec"].double ?: 0.0) / 3600.0)
+    val colour = if (done) theme.good else theme.warning
+    Column(
+        Modifier.fillMaxWidth().border(2.dp, colour, RoundedCornerShape(10.dp)).padding(8.dp)
+            .testTag(tag).semantics(mergeDescendants = true) { contentDescription = "$words $amount" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Txt(arrow, size = 64.sp, weight = FontWeight.Bold, color = colour)
+        Txt(words, color = theme.textSecondary)
+        Txt(amount, size = 28.sp, weight = FontWeight.Bold, color = colour)
+    }
+}
 
 /**
  * Start and Stop on one line straight under the results, then the parameters they use. The two are separate

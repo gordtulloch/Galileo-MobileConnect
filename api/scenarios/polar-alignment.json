@@ -121,7 +121,9 @@
       "quality": "poor",
       "trend": [
        880
-      ]
+      ],
+      "aligned": false,
+      "guides": [{"name": "Left / right", "direction": "right", "arcsec": 710, "done": false, "text": "→ Left / right: move right 0.2°"}, {"name": "Up / down", "direction": null, "arcsec": 520, "done": true, "text": "✓ Up / down: aligned (0.1°)"}]
      },
      "target_offset_arcmin": [
       11.8,
@@ -175,7 +177,9 @@
        880,
        610,
        370
-      ]
+      ],
+      "aligned": true,
+      "guides": [{"name": "Left / right", "direction": null, "arcsec": 300, "done": true, "text": "✓ Left / right: aligned (0.1°)"}, {"name": "Up / down", "direction": null, "arcsec": 210, "done": true, "text": "✓ Up / down: aligned (0.1°)"}]
      },
      "target_offset_arcmin": [
       5.1,
@@ -231,7 +235,9 @@
        370,
        200,
        125
-      ]
+      ],
+      "aligned": true,
+      "guides": [{"name": "Left / right", "direction": null, "arcsec": 110, "done": true, "text": "✓ Left / right: aligned (0.0°)"}, {"name": "Up / down", "direction": null, "arcsec": 60, "done": true, "text": "✓ Up / down: aligned (0.0°)"}]
      },
      "target_offset_arcmin": [
       1.6,
@@ -289,7 +295,9 @@
        125,
        70,
        38
-      ]
+      ],
+      "aligned": true,
+      "guides": [{"name": "Left / right", "direction": null, "arcsec": 35, "done": true, "text": "✓ Left / right: aligned (0.0°)"}, {"name": "Up / down", "direction": null, "arcsec": 14, "done": true, "text": "✓ Up / down: aligned (0.0°)"}]
      },
      "target_offset_arcmin": [
       0.4,

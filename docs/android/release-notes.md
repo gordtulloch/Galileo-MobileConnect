@@ -1,3 +1,13 @@
+## Galileo MobileConnect for Android 0.9.11 (testing)
+
+Test build. Install the APK over the old copy. The new polar alignment arrows need Galileo 0.9.11alpha or later, with its MobileConnect plug-in installed (Options > Plug-ins); with an older Galileo the previous figures are shown. Or try the built-in demo with no equipment.
+
+- **Polar alignment is now three steps:** set up, measure, adjust.
+- **Arrows:** one for left/right and one for up/down, with how far to go in degrees. Each becomes a tick once it reads 0.1° or less, and the screen says when alignment is complete.
+- **Results stay put:** warnings and errors from elsewhere are no longer listed above the figures.
+
+Android 8.0 or later. Android asks once to allow installs from your browser.
+
 ## Galileo MobileConnect for Android 0.9.10 (testing)
 
 Test build. Install the APK over the old copy, then use the app against Galileo 0.9.10alpha with a MobileConnect plug-in that includes event notices installed (Options > Plug-ins), or try the built-in demo with no equipment.
